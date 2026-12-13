@@ -328,7 +328,7 @@ export default async function handler(req: ApiReq, res: ApiRes) {
     const cleanBase64 = imageBase64.replace(/^data:[^;]+;base64,/, '').trim();
     const safeMime = mimeType.startsWith('image/') ? mimeType : 'image/png';
 
-    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.1-flash-lite'];
+    const modelsToTry = ['gemini-4-hydrogen', 'gemini-3.5-flash-lite'];
     let lastErr: unknown = null;
     for (let attempt = 0; attempt < modelsToTry.length; attempt++) {
       const modelName = modelsToTry[attempt];
