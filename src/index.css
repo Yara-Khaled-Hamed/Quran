@@ -1,0 +1,223 @@
+@import "tailwindcss";
+@custom-variant dark (&:where(.dark, .dark *));
+
+:root {
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+}
+
+* {
+  box-sizing: border-box;
+  -webkit-tap-highlight-color: transparent;
+}
+
+html {
+  scroll-behavior: smooth;
+  font-family: 'Tajawal', system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+}
+
+body {
+  font-family: 'Tajawal', system-ui, -apple-system, "Segoe UI", Tahoma, Arial, sans-serif;
+  background-color: #f3f7f5;
+  color: #111827;
+  min-height: 100vh;
+  min-height: 100dvh;
+  line-height: 1.6;
+  overflow-x: hidden;
+  transition: background-color 0.2s ease, color 0.2s ease;
+}
+
+html.dark body {
+  background-color: #0b1210;
+  color: #e6efeb;
+}
+
+h1, h2, h3, h4 {
+  text-wrap: balance;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Ensure 16px on mobile inputs to prevent iOS Safari auto-zoom */
+@media (max-width: 640px) {
+  input[type="text"],
+  input[type="password"],
+  input[type="number"],
+  input[type="date"],
+  input[type="month"],
+  select,
+  textarea {
+    font-size: 16px !important;
+  }
+}
+
+/* Smooth horizontal date scroller without ugly scrollbars */
+.no-scrollbar {
+  -ms-overflow-style: none;
+  scrollbar-width: none;
+}
+.no-scrollbar::-webkit-scrollbar {
+  display: none;
+}
+
+/* Safe area padding helpers */
+.pb-safe {
+  padding-bottom: env(safe-area-inset-bottom, 0px);
+}
+
+/* Sheet & Modal transitions */
+@keyframes sheetSlideUp {
+  from {
+    opacity: 0;
+    transform: translateY(24px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes modalScaleIn {
+  from {
+    opacity: 0;
+    transform: scale(0.96) translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1) translateY(0);
+  }
+}
+
+@keyframes fadeIn {
+  from { opacity: 0; }
+  to { opacity: 1; }
+}
+
+.animate-sheet-up {
+  animation: sheetSlideUp 0.22s var(--ease-spring) forwards;
+}
+
+@media (min-width: 641px) {
+  .animate-sheet-up {
+    animation: modalScaleIn 0.2s var(--ease-spring) forwards;
+  }
+}
+
+.animate-fade-in {
+  animation: fadeIn 0.18s ease-out forwards;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *, *::before, *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+    scroll-behavior: auto !important;
+  }
+}
+
+/* Excel-matching Monthly Schedule Table Styles */
+.sched-excel-wrap {
+  overflow-x: auto;
+  border: 2px solid #1f2937;
+  background: #ffffff;
+  border-radius: 10px;
+  -webkit-overflow-scrolling: touch;
+}
+
+.sched-excel-table {
+  width: 100%;
+  border-collapse: collapse;
+  min-width: 680px;
+  font-size: 13px;
+  color: #111827;
+}
+
+.sched-excel-table th,
+.sched-excel-table td {
+  border: 1px solid #374151;
+  padding: 7px 8px;
+  text-align: center;
+  vertical-align: middle;
+  line-height: 1.45;
+  font-weight: 700;
+}
+
+.sched-excel-title-cell {
+  background: #ffffff !important;
+  font-size: 16px !important;
+  font-weight: 800 !important;
+  padding: 10px !important;
+  color: #000000 !important;
+}
+
+.sched-excel-footer-cell {
+  background: #ffffff !important;
+  font-size: 15px !important;
+  font-weight: 800 !important;
+  padding: 10px !important;
+  color: #000000 !important;
+}
+
+.sched-excel-head-cell {
+  background: #ffff00 !important;
+  color: #000000 !important;
+  font-weight: 800 !important;
+  font-size: 13.5px !important;
+  padding: 9px 6px !important;
+}
+
+.sched-excel-exam-cell {
+  background: #ff0000 !important;
+  color: #ffffff !important;
+  font-weight: 800 !important;
+  font-size: 14px !important;
+}
+
+.sched-col-clickable,
+.sched-cell-clickable {
+  cursor: pointer;
+  transition: filter 0.12s ease;
+}
+
+.sched-col-clickable:hover,
+.sched-cell-clickable:hover {
+  filter: brightness(0.94);
+}
+
+.sched-swap-mode .sched-cell-clickable:hover {
+  outline: 2px dashed #065f46;
+  outline-offset: -2px;
+}
+
+.sched-cell-swap-a {
+  outline: 3px solid #059669 !important;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 999px rgba(16, 185, 129, 0.22);
+}
+
+.sched-cell-swap-b {
+  outline: 3px solid #d97706 !important;
+  outline-offset: -3px;
+  box-shadow: inset 0 0 0 999px rgba(245, 158, 11, 0.25);
+}
+
+@media print {
+  body {
+    background: #ffffff !important;
+    color: #000000 !important;
+    padding: 0 !important;
+  }
+  .no-print {
+    display: none !important;
+  }
+  .sched-excel-wrap {
+    overflow: visible !important;
+    border-radius: 0 !important;
+  }
+  .sched-excel-table {
+    min-width: 0 !important;
+    font-size: 11px !important;
+  }
+}
