@@ -118,68 +118,33 @@ export function buildPersonalizedFollowUpMessage(
   const countPhrase = count <= 10 ? `${toEnglishDigits(count)} أيام` : `${toEnglishDigits(count)} يوماً`;
   const greeting = `السلام عليكم ورحمة الله وبركاته\nازيك يا ${firstName} يا حبيبتي عاملة إيه؟ 🌷`;
 
-  const hasListening = !member.recitationOnly && days.some((d) => d.listening);
-  const hasRecitation = days.some((d) => d.recitation);
-  const onlyListening = hasListening && !hasRecitation;
-  const onlyRecitation = hasRecitation && !hasListening;
-
   if (mode === 'consecutive') {
-    const reasonAsk = onlyListening
-      ? `بقالك ${countPhrase} غايبة في الاستماع ليه`
-      : onlyRecitation
-        ? `بقالك ${countPhrase} غايبة في التسميع ليه`
-        : `بقالك ${countPhrase} مش بتبعتي التمام ليه`;
-
-    const reasonNotice = onlyListening
-      ? `بقالك ${countPhrase} غايبة في الاستماع`
-      : onlyRecitation
-        ? `بقالك ${countPhrase} غايبة في التسميع`
-        : `بقالك ${countPhrase} مش بتبعتي التمام`;
-
-    const reasonWhy = onlyListening
-      ? `ليه غبتي ${countPhrase} في الاستماع`
-      : onlyRecitation
-        ? `ليه غبتي ${countPhrase} في التسميع`
-        : `ليه غبتي ${countPhrase} متتالية عن التمام`;
-
-    const missedTarget = onlyListening
-      ? 'في غياب الاستماع'
-      : onlyRecitation
-        ? 'في غياب التسميع'
-        : 'بدون بعت التمام';
-
     const variants = [
-      `${greeting}\n${reasonAsk}؟ طمنينا عليكِ.\nالالتزام بالورد سر الثبات، مستنيينك ترجعي النهاردة بهمة 💪🤍`,
-      `${greeting}\n${reasonNotice}، خير إن شاء الله؟\nشدي حيلك وارجعي لوردك، إنتِ قدها ومستنيينك قريب 🌸🤍`,
-      `${greeting}\n${reasonWhy}!\nالقرآن بيحب المداومة، متسيبيش وردك يتراكم وارجعي بقوة 💪✨`,
-      `${greeting}\nعدى ${countPhrase} ${missedTarget}، المانع خير؟\nجددي نيتك وابدأي من النهاردة، ربنا يثبتك ويقويكِ 🤍🌿`,
-      `${greeting}\n${reasonNotice}، قلقتينا عليكِ!\nالالتزام خطوة بخطوة بيصنع فرق، كمّلي مشوارك معانا بحماس 🌸💪`,
+      `${greeting}\nبقالك ${countPhrase} مش بتبعتي التمام ليه؟ طمنينا عليكِ.`,
+      `${greeting}\nبقالك ${countPhrase} مش بتبعتي التمام، خير إن شاء الله؟ طمنينا عليكِ.`,
+      `${greeting}\nليه الغياب؟ بقالك ${countPhrase} مش بتبعتي التمام! لو فيه أي ظرف طمنينا.`,
+      `${greeting}\nعدى ${countPhrase} ومش بتبعتي التمام، المانع خير؟`,
+      `${greeting}\nبقالك ${countPhrase} غايبة عن بعت التمام، قلقتينا عليكِ!`,
     ];
     return variants[((variantIndex % variants.length) + variants.length) % variants.length];
   }
 
   if (mode === 'excused_check') {
     const variants = [
-      `${greeting}\nحابة أطمن عليكِ، عاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام ولا إيه؟\nربنا يعينك ويقويكِ ونشوفك راجعة لوردك قريب 🤍`,
-      `${greeting}\nبقالك فترة بعذر، أخبارك إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام إمتى؟\nربنا ييسرلك كل خير ويرجعك بأتم صحة 🌸🤍`,
-      `${greeting}\nطمنينا عليكِ عاملة إيه دلوقتي؟ وهل هتقدري ترجعي تبعتي التمام ولا لسه محتاجة وقت؟\nفي انتظارك دايماً، ربنا يبارك فيكِ 🌿🤍`,
-      `${greeting}\nمفتقدين تمامك، عاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام قريب ولا إيه الأخبار؟\nربنا يقويكِ ويثبتك ويرزقك البركة في وقتك 🤍✨`,
+      `${greeting}\nعاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام ولا إيه؟`,
+      `${greeting}\nبقالك فترة بعذر، أخبارك إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام إمتى؟`,
+      `${greeting}\nطمنينا عليكِ عاملة إيه دلوقتي؟ وهل هتقدري ترجعي تبعتي التمام ولا لسه؟`,
+      `${greeting}\nمفتقدين تمامك، عاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام قريب؟`,
     ];
     return variants[((variantIndex % variants.length) + variants.length) % variants.length];
   }
 
-  const scopePhrase = onlyListening
-    ? ' في الاستماع'
-    : onlyRecitation
-      ? ' في التسميع'
-      : '';
-
   const scatteredVariants = [
-    `${greeting}\nإنتِ غبتي ${countPhrase}${scopePhrase} خلال الأسبوع ده ليه؟\nالالتزام محتاج مداومة علشان حفظك يثبت، مستنيين انتظامك يا بطلة 💪🤍`,
-    `${greeting}\nلاحظنا غيابك ${countPhrase}${scopePhrase} الأسبوع ده، خير؟\nنظمي وقتك واستعيني بالله علشان نشوف انتظامك الأيام الجاية 🌸💪`,
-    `${greeting}\nليه غبتي ${countPhrase}${scopePhrase} خلال الأسبوع ده؟\nعارفين إنك قادرة تلتزمي، حافظي على وردك يوم بيوم وربنا يباركلك 🤍✨`,
-    `${greeting}\nالأسبوع ده فاتك ${countPhrase}${scopePhrase}، المانع خير؟\nالاستمرار سر التميز مع القرآن، مستنيين التزامك الكامل الأيام الجاية 🌿💪`,
-    `${greeting}\nغبتي ${countPhrase}${scopePhrase} الأسبوع ده، طمنينا عليكِ.\nالالتزام بالورد محتاج عزيمة، ارجعي انتظمي معانا من النهاردة 🌸🤍`,
+    `${greeting}\nإنتِ غبتي خلال الأسبوع ده ${countPhrase} ليه؟ طمنينا عليكِ.`,
+    `${greeting}\nلاحظنا إنك غبتي ${countPhrase} خلال الأسبوع ده، خير؟`,
+    `${greeting}\nليه غبتي ${countPhrase} خلال الأسبوع ده؟ طمنينا إيه السبب.`,
+    `${greeting}\nالأسبوع ده فاتك ${countPhrase} بدون بعت التمام، المانع خير؟`,
+    `${greeting}\nغبتي خلال الأسبوع ده ${countPhrase}، عايزين نعرف السبب ونطمن عليكِ.`,
   ];
   return scatteredVariants[((variantIndex % scatteredVariants.length) + scatteredVariants.length) % scatteredVariants.length];
 }
