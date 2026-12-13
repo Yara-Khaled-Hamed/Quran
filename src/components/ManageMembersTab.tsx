@@ -316,7 +316,7 @@ export const ManageMembersTab: React.FC<ManageMembersTabProps> = ({
           className="w-full min-h-[48px] px-4 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
         >
           <MessageCircle className="w-4 h-4 shrink-0" />
-          <span>رسائل واتساب للغائبات (٣ متتالي / ٤ متفرق) والأعذار (٤+ أيام)</span>
+          <span>رسائل واتساب للغائبات</span>
           {followUpCount > 0 && (
             <span className="px-2 py-0.5 rounded-full bg-red-500 text-white text-xs font-extrabold tabular-nums">
               {toEnglishDigits(followUpCount)}
@@ -330,7 +330,7 @@ export const ManageMembersTab: React.FC<ManageMembersTabProps> = ({
           className="w-full min-h-[48px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-sm cursor-pointer"
         >
           <Award className="w-4 h-4" />
-          <span>مثابرات الإسبوع (الملتزمات طوال الأسبوع)</span>
+          <span>مثابرات الأسبوع</span>
         </button>
       </section>
 
