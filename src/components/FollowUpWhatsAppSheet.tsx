@@ -56,7 +56,6 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
   const [customMessages, setCustomMessages] = useState<Record<string, string>>({});
   const [variantOffsets, setVariantOffsets] = useState<Record<string, number>>({});
   const [initialSendCounts, setInitialSendCounts] = useState<Record<string, number>>({});
-  const [initialResetDates, setInitialResetDates] = useState<Record<string, string | undefined>>({});
   const [editingPhoneId, setEditingPhoneId] = useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = useState('');
   const [sentMap, setSentMap] = useState<Record<string, string>>({});
@@ -82,12 +81,6 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
     setPhoneDraft('');
     setQueueIds([]);
     setQueueIndex(0);
-
-    const resetSnap: Record<string, string | undefined> = {};
-    members.forEach((m) => {
-      resetSnap[m.id] = m.followUpResetDate;
-    });
-    setInitialResetDates(resetSnap);
 
     try {
       const rawCounts = localStorage.getItem(SEND_COUNTS_STORAGE_KEY);
@@ -143,7 +136,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
     if (val) {
       onSaveMemberFollowUpReset(memberId, latestDisplayDate);
     } else {
-      onSaveMemberFollowUpReset(memberId, initialResetDates[memberId] || '');
+      onSaveMemberFollowUpReset(memberId, '');
     }
   };
 
@@ -156,18 +149,17 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
       currentDate,
       weekStart,
       weekEnd,
-      initialSendCounts,
-      initialResetDates
+      initialSendCounts
     );
-  }, [open, db, group, members, currentDate, weekStart, weekEnd, initialSendCounts, initialResetDates]);
+  }, [open, db, group, members, currentDate, weekStart, weekEnd, initialSendCounts]);
 
   const isItemSent = (it: ThreeDayAbsenceFollowUp) =>
-    sentMap[it.member.id] === getLatestDisplayDate(it);
+    it.alreadyContacted || sentMap[it.member.id] === getLatestDisplayDate(it);
 
   const visibleItems = useMemo(
     () =>
       showOnlyPending
-        ? items.filter((it) => sentMap[it.member.id] !== getLatestDisplayDate(it))
+        ? items.filter((it) => !it.alreadyContacted && sentMap[it.member.id] !== getLatestDisplayDate(it))
         : items,
     [items, showOnlyPending, sentMap, currentDate]
   );
@@ -254,7 +246,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
       open={open}
       onClose={onClose}
       title="رسائل المتابعة التلقائية (الغياب والأعذار)"
-      subtitle="رصد ٣+ أيام غياب متتالية أو ٤+ أيام متفرقة أو ٤+ أيام بعذر"
+      subtitle="رصد يومين+ غياب متتاليين أو ٣+ أيام متفرقة أو ٤+ أيام بعذر"
       maxWidthClass="sm:max-w-2xl"
       footer={
         <button
@@ -274,14 +266,13 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
             <span>آلية الاحتساب والإرسال التلقائي:</span>
           </div>
           <p>
-            • يُحسب الغياب أو العذر في <strong>الاستماع أو التسميع</strong> — ولو تكرر في الاستماع والتسميع في{' '}
-            <strong>نفس اليوم يُحسب يوماً واحداً فقط</strong>.
+            • يُحسب الغياب أو العذر في <strong>الاستماع أو التسميع</strong> (وفي نفس اليوم يُحسب يوماً واحداً فقط)، وتُخصَّص الرسالة تلقائياً لـ <strong>تمام الاستماع</strong> أو <strong>تمام التسميع</strong> حسب سبب الغياب.
           </p>
           <p>
-            • يتم تجهيز رسالة مخصصة ومتنوعة الصياغة في كل مرة (للغياب ٣+ أيام متتالية أو ٤+ أيام متفرقة خلال الأسبوع، وللاطمئنان على من أخذت عذراً ٤+ أيام).
+            • تظهر العضوة من أول <strong>يومين متتاليين</strong> أو <strong>٣ أيام متفرقة</strong> غياب (أو ٤+ أيام بعذر)، ولا تُزال من القائمة إلا بعد تسجيل <strong>التمام (حاضر)</strong>.
           </p>
           <p>
-            • عند التحديد بـ <strong>«تم الإرسال»</strong> يبدأ احتساب أيام الغياب أو العذر للعضوة <strong>من جديد</strong> للأيام التالية فقط.
+            • عند التحديد بـ <strong>«تم الإرسال»</strong> تظل العضوة ظاهرة بانتظار التمام، ويبدأ عدّ رسائل المتابعة الجديدة للأيام التالية من جديد.
           </p>
         </div>
 
@@ -497,7 +488,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
         {!items.length ? (
           <div className="py-10 px-4 text-center rounded-2xl bg-slate-50 dark:bg-[#0f1916] border border-slate-200 dark:border-emerald-900/50">
             <p className="text-sm font-extrabold text-emerald-800 dark:text-emerald-300">
-              ✨ ما شاء الله! لا توجد أي عضوة غابت ٣ أيام متتالية أو ٤ أيام متفرقة أو بعذر ٤ أيام خلال هذه الفترة.
+              ✨ ما شاء الله! لا توجد أي عضوة غابت يومين متتاليين أو ٣ أيام متفرقة أو بعذر ٤ أيام بدون تمام.
             </p>
           </div>
         ) : !visibleItems.length ? (
@@ -514,7 +505,9 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
               const { totalVariants, displayVariantNum, currentMsg, isEdited } =
                 getItemVariantInfo(it);
               const waUrl = buildWhatsAppUrl(m.phone, currentMsg);
-              const isSent = sentMap[m.id] === latestDate;
+              const isSent = isItemSent(it);
+              const onlyL = it.displayDays.some((d) => d.listening) && !it.displayDays.some((d) => d.recitation);
+              const onlyR = !it.displayDays.some((d) => d.listening) && it.displayDays.some((d) => d.recitation);
 
               return (
                 <div
@@ -546,11 +539,18 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
                           }`}
                         >
                           {it.mode === 'consecutive'
-                            ? `${toEnglishDigits(it.consecutiveDays.length)} أيام متتالية`
+                            ? it.consecutiveDays.length === 2
+                              ? 'يومين متتاليين'
+                              : `${toEnglishDigits(it.consecutiveDays.length)} أيام متتالية`
                             : it.mode === 'excused_check'
                               ? `عذر ${toEnglishDigits(it.displayDays.length)} أيام (اطمئنان)`
-                              : `${toEnglishDigits(it.weekAbsentDays.length)} أيام خلال الأسبوع`}
+                              : `${toEnglishDigits(it.weekAbsentDays.length)} أيام متفرقة`}
                         </span>
+                        {(onlyL || onlyR) && (
+                          <span className="text-[11px] font-bold text-slate-600 dark:text-slate-300">
+                            · {onlyL ? 'تمام الاستماع فقط' : 'تمام التسميع فقط'}
+                          </span>
+                        )}
                         {isSent && (
                           <span className="inline-flex items-center gap-1 px-2.5 py-0.5 rounded-full bg-emerald-700 text-white text-[11px] font-bold">
                             <Check className="w-3 h-3" />
@@ -576,7 +576,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
 
                   {isSent && (
                     <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
-                      ✓ تم تصفير العد — يبدأ الاحتساب من جديد للأيام بعد {toEnglishDigits(latestDate)}
+                      ✓ تم الإرسال — تظل بالقائمة حتى تسجل التمام، والعد الجديد بدأ بعد {toEnglishDigits(m.followUpResetDate || latestDate)}
                     </div>
                   )}
 
