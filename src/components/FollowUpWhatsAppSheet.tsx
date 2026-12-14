@@ -1,4 +1,4 @@
-import React, { useEffect, useMemo, useState } from 'react';
+import React, { useEffect, useMemo, useRef, useState } from 'react';
 import {
   Check,
   CheckCircle2,
@@ -35,6 +35,7 @@ interface FollowUpWhatsAppSheetProps {
   members: Member[];
   currentDate: string;
   onSaveMemberPhone: (memberId: string, phone: string) => void;
+  onSaveMemberFollowUpReset: (memberId: string, resetDate: string) => void;
   showToast: (msg: string) => void;
 }
 
@@ -46,6 +47,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
   members,
   currentDate,
   onSaveMemberPhone,
+  onSaveMemberFollowUpReset,
   showToast,
 }) => {
   const [weekStart, setWeekStart] = useState('');
@@ -54,14 +56,23 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
   const [customMessages, setCustomMessages] = useState<Record<string, string>>({});
   const [variantOffsets, setVariantOffsets] = useState<Record<string, number>>({});
   const [initialSendCounts, setInitialSendCounts] = useState<Record<string, number>>({});
+  const [initialResetDates, setInitialResetDates] = useState<Record<string, string | undefined>>({});
   const [editingPhoneId, setEditingPhoneId] = useState<string | null>(null);
   const [phoneDraft, setPhoneDraft] = useState('');
-  const [sentMap, setSentMap] = useState<Record<string, boolean>>({});
+  const [sentMap, setSentMap] = useState<Record<string, string>>({});
   const [queueIds, setQueueIds] = useState<string[]>([]);
   const [queueIndex, setQueueIndex] = useState(0);
+  const prevOpenRef = useRef(false);
 
   useEffect(() => {
-    if (!open) return;
+    if (!open) {
+      prevOpenRef.current = false;
+      return;
+    }
+    const justOpened = !prevOpenRef.current;
+    prevOpenRef.current = true;
+    if (!justOpened) return;
+
     const { startDate, endDate } = getWeekRangeForDate(currentDate);
     setWeekStart(startDate);
     setWeekEnd(endDate);
@@ -71,13 +82,20 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
     setPhoneDraft('');
     setQueueIds([]);
     setQueueIndex(0);
+
+    const resetSnap: Record<string, string | undefined> = {};
+    members.forEach((m) => {
+      resetSnap[m.id] = m.followUpResetDate;
+    });
+    setInitialResetDates(resetSnap);
+
     try {
       const rawCounts = localStorage.getItem(SEND_COUNTS_STORAGE_KEY);
       setInitialSendCounts(rawCounts ? (JSON.parse(rawCounts) as Record<string, number>) : {});
     } catch {
       setInitialSendCounts({});
     }
-  }, [open, currentDate]);
+  }, [open, currentDate, members]);
 
   // Load persisted sent-log for the selected week
   const weekLogKey = `${group.id}_${weekStart}_${weekEnd}`;
@@ -85,21 +103,28 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
     if (!open || !weekStart || !weekEnd) return;
     try {
       const raw = localStorage.getItem(SENT_LOG_STORAGE_KEY);
-      const all = raw ? (JSON.parse(raw) as Record<string, Record<string, boolean>>) : {};
+      const all = raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
       setSentMap(all[weekLogKey] || {});
     } catch {
       setSentMap({});
     }
   }, [open, weekLogKey, weekStart, weekEnd]);
 
-  const setMemberSent = (memberId: string, val: boolean) => {
+  const getLatestDisplayDate = (it: ThreeDayAbsenceFollowUp) =>
+    it.displayDays[it.displayDays.length - 1]?.date || currentDate;
+
+  const setMemberSent = (memberId: string, val: boolean, latestDisplayDate: string) => {
     setSentMap((prev) => {
-      const wasSent = Boolean(prev[memberId]);
-      const next = { ...prev, [memberId]: val };
-      if (!val) delete next[memberId];
+      const wasSent = prev[memberId] === latestDisplayDate;
+      const next = { ...prev };
+      if (val) {
+        next[memberId] = latestDisplayDate;
+      } else {
+        delete next[memberId];
+      }
       try {
         const raw = localStorage.getItem(SENT_LOG_STORAGE_KEY);
-        const all = raw ? (JSON.parse(raw) as Record<string, Record<string, boolean>>) : {};
+        const all = raw ? (JSON.parse(raw) as Record<string, Record<string, string>>) : {};
         all[weekLogKey] = next;
         localStorage.setItem(SENT_LOG_STORAGE_KEY, JSON.stringify(all));
 
@@ -114,6 +139,12 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
       }
       return next;
     });
+
+    if (val) {
+      onSaveMemberFollowUpReset(memberId, latestDisplayDate);
+    } else {
+      onSaveMemberFollowUpReset(memberId, initialResetDates[memberId] || '');
+    }
   };
 
   const items: ThreeDayAbsenceFollowUp[] = useMemo(() => {
@@ -125,19 +156,26 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
       currentDate,
       weekStart,
       weekEnd,
-      initialSendCounts
+      initialSendCounts,
+      initialResetDates
     );
-  }, [open, db, group, members, currentDate, weekStart, weekEnd, initialSendCounts]);
+  }, [open, db, group, members, currentDate, weekStart, weekEnd, initialSendCounts, initialResetDates]);
+
+  const isItemSent = (it: ThreeDayAbsenceFollowUp) =>
+    sentMap[it.member.id] === getLatestDisplayDate(it);
 
   const visibleItems = useMemo(
-    () => (showOnlyPending ? items.filter((it) => !sentMap[it.member.id]) : items),
-    [items, showOnlyPending, sentMap]
+    () =>
+      showOnlyPending
+        ? items.filter((it) => sentMap[it.member.id] !== getLatestDisplayDate(it))
+        : items,
+    [items, showOnlyPending, sentMap, currentDate]
   );
 
   const consecutiveCount = items.filter((x) => x.mode === 'consecutive').length;
   const scatteredCount = items.filter((x) => x.mode === 'scattered').length;
   const excusedCount = items.filter((x) => x.mode === 'excused_check').length;
-  const sentCount = items.filter((x) => sentMap[x.member.id]).length;
+  const sentCount = items.filter((x) => isItemSent(x)).length;
 
   const getItemVariantInfo = (it: ThreeDayAbsenceFollowUp) => {
     const activeVariant = it.defaultVariant + (variantOffsets[it.member.id] || 0);
@@ -156,7 +194,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
     return { activeVariant, totalVariants, displayVariantNum, autoMsg, currentMsg, isEdited };
   };
 
-  const pendingItems = items.filter((it) => !sentMap[it.member.id]);
+  const pendingItems = items.filter((it) => !isItemSent(it));
   const readyPendingItems = pendingItems.filter((it) =>
     Boolean(buildWhatsAppUrl(it.member.phone, getItemVariantInfo(it).currentMsg))
   );
@@ -240,8 +278,10 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
             <strong>نفس اليوم يُحسب يوماً واحداً فقط</strong>.
           </p>
           <p>
-            • يتم تجهيز رسالة مخصصة ومتنوعة الصياغة في كل مرة (للغياب ٣+ أيام متتالية أو ٤+ أيام متفرقة خلال الأسبوع، وللاطمئنان على من أخذت عذراً ٤+ أيام). اضغطي{' '}
-            <strong>«إرسال عبر واتساب»</strong> لفتح محادثتها بالرسالة جاهزة.
+            • يتم تجهيز رسالة مخصصة ومتنوعة الصياغة في كل مرة (للغياب ٣+ أيام متتالية أو ٤+ أيام متفرقة خلال الأسبوع، وللاطمئنان على من أخذت عذراً ٤+ أيام).
+          </p>
+          <p>
+            • عند التحديد بـ <strong>«تم الإرسال»</strong> يبدأ احتساب أيام الغياب أو العذر للعضوة <strong>من جديد</strong> للأيام التالية فقط.
           </p>
         </div>
 
@@ -308,12 +348,13 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
             {activeQueueItem ? (
               (() => {
                 const qMember = activeQueueItem.member;
+                const qLatestDate = getLatestDisplayDate(activeQueueItem);
                 const qInfo = getItemVariantInfo(activeQueueItem);
                 const qWaUrl = buildWhatsAppUrl(qMember.phone, qInfo.currentMsg);
                 const remainingCount = queueIds.length - queueIndex - 1;
                 const advanceQueue = (markSent: boolean) => {
                   const isLast = queueIndex >= queueIds.length - 1;
-                  if (markSent) setMemberSent(qMember.id, true);
+                  if (markSent) setMemberSent(qMember.id, true, qLatestDate);
                   if (isLast) {
                     setQueueIds([]);
                     setQueueIndex(0);
@@ -469,10 +510,11 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
           <div className="space-y-3">
             {visibleItems.map((it) => {
               const m = it.member;
+              const latestDate = getLatestDisplayDate(it);
               const { totalVariants, displayVariantNum, currentMsg, isEdited } =
                 getItemVariantInfo(it);
               const waUrl = buildWhatsAppUrl(m.phone, currentMsg);
-              const isSent = Boolean(sentMap[m.id]);
+              const isSent = sentMap[m.id] === latestDate;
 
               return (
                 <div
@@ -520,7 +562,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
 
                     <button
                       type="button"
-                      onClick={() => setMemberSent(m.id, !isSent)}
+                      onClick={() => setMemberSent(m.id, !isSent, latestDate)}
                       className={`min-h-[36px] px-3 rounded-xl text-xs font-bold border inline-flex items-center gap-1 cursor-pointer ${
                         isSent
                           ? 'bg-emerald-700 text-white border-emerald-700'
@@ -531,6 +573,12 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
                       <span>{isSent ? 'تم الإرسال ✓' : 'تحديد كـ تم الإرسال'}</span>
                     </button>
                   </div>
+
+                  {isSent && (
+                    <div className="text-[11px] font-bold text-emerald-700 dark:text-emerald-300 tabular-nums">
+                      ✓ تم تصفير العد — يبدأ الاحتساب من جديد للأيام بعد {toEnglishDigits(latestDate)}
+                    </div>
+                  )}
 
                   {/* Missed / Excused Days Breakdown */}
                   <div className="flex flex-wrap gap-1.5">
@@ -676,7 +724,7 @@ export const FollowUpWhatsAppSheet: React.FC<FollowUpWhatsAppSheetProps> = ({
                         href={waUrl}
                         target="_blank"
                         rel="noopener noreferrer"
-                        onClick={() => setMemberSent(m.id, true)}
+                        onClick={() => setMemberSent(m.id, true, latestDate)}
                         className="min-h-[44px] px-4 rounded-xl bg-emerald-600 hover:bg-emerald-700 text-white font-extrabold text-xs sm:text-sm inline-flex items-center justify-center gap-2 shadow-sm transition-colors"
                       >
                         <MessageCircle className="w-4 h-4 shrink-0" />
