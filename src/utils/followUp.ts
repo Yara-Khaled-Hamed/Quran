@@ -163,7 +163,8 @@ export function computeThreeDayAbsenceFollowUps(
   currentDate: string,
   weekStart?: string,
   weekEnd?: string,
-  memberSendCounts?: Record<string, number>
+  memberSendCounts?: Record<string, number>,
+  overrideResetDates?: Record<string, string | undefined>
 ): ThreeDayAbsenceFollowUp[] {
   if (!group || !members.length) return [];
 
@@ -192,10 +193,16 @@ export function computeThreeDayAbsenceFollowUps(
   const results: ThreeDayAbsenceFollowUp[] = [];
 
   members.forEach((m) => {
-    // 1. Consecutive absent streak ending at latest recorded date <= currentDate
+    const resetDate =
+      overrideResetDates && m.id in overrideResetDates
+        ? overrideResetDates[m.id] || ''
+        : m.followUpResetDate || '';
+
+    // 1. Consecutive absent streak ending at latest recorded date <= currentDate (after resetDate)
     const consecutiveAbsentDesc: CombinedDayItem[] = [];
     let absStarted = false;
     for (const d of datesUpToCurrentDesc) {
+      if (resetDate && d <= resetDate) break;
       const state = getMemberCombinedDayState(db, m, d);
       if (!absStarted && state === 'unmarked') continue;
       absStarted = true;
@@ -211,10 +218,11 @@ export function computeThreeDayAbsenceFollowUps(
     }
     const consecutiveDays = [...consecutiveAbsentDesc].reverse();
 
-    // 2. Consecutive excused streak ending at latest recorded date <= currentDate
+    // 2. Consecutive excused streak ending at latest recorded date <= currentDate (after resetDate)
     const consecutiveExcusedDesc: CombinedDayItem[] = [];
     let excStarted = false;
     for (const d of datesUpToCurrentDesc) {
+      if (resetDate && d <= resetDate) break;
       const state = getMemberCombinedDayState(db, m, d);
       if (!excStarted && state === 'unmarked') continue;
       excStarted = true;
@@ -230,10 +238,11 @@ export function computeThreeDayAbsenceFollowUps(
     }
     const consecutiveExcusedDays = [...consecutiveExcusedDesc].reverse();
 
-    // 3. Weekly absent & excused days within [rangeStart, rangeEnd] (deduplicated per date)
+    // 3. Weekly absent & excused days within [rangeStart, rangeEnd] after resetDate (deduplicated per date)
     const weekAbsentDays: CombinedDayItem[] = [];
     const weekExcusedDays: CombinedDayItem[] = [];
     for (const d of datesInWeekAsc) {
+      if (resetDate && d <= resetDate) continue;
       const state = getMemberCombinedDayState(db, m, d);
       if (state === 'absent') {
         weekAbsentDays.push({
