@@ -1244,7 +1244,7 @@ export default function App() {
                       رسائل متابعة واتساب ({toEnglishDigits(followUpItems.length)} عضوة)
                     </div>
                     <div className="text-[11px] font-semibold text-slate-600 dark:text-slate-300 truncate">
-                      متابعة الغياب (٣ متتالي / ٤ متفرق) والأعذار (٤+ أيام)
+                      متابعة الغياب (٢ متتالي / ٣ متفرق) والأعذار (٤+ أيام) — تبقى حتى التمام
                     </div>
                   </div>
                 </div>
