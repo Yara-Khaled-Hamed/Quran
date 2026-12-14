@@ -17,6 +17,7 @@ export interface ThreeDayAbsenceFollowUp {
   consecutiveExcusedDays: CombinedDayItem[];
   weekExcusedDays: CombinedDayItem[];
   displayDays: CombinedDayItem[];
+  alreadyContacted: boolean;
   defaultVariant: number;
   message: string;
   waPhone: string;
@@ -115,46 +116,203 @@ export function buildPersonalizedFollowUpMessage(
 ): string {
   const firstName = extractFriendlyFirstName(member.name);
   const count = days.length;
-  const countPhrase = count <= 10 ? `${toEnglishDigits(count)} أيام` : `${toEnglishDigits(count)} يوماً`;
+  const countPhrase =
+    count === 1
+      ? 'يوم'
+      : count === 2
+        ? 'يومين'
+        : count <= 10
+          ? `${toEnglishDigits(count)} أيام`
+          : `${toEnglishDigits(count)} يوماً`;
+
+  const hasListening = days.some((d) => d.listening);
+  const hasRecitation = days.some((d) => d.recitation);
+  const onlyListening = hasListening && !hasRecitation;
+  const onlyRecitation = !hasListening && hasRecitation;
+
+  const tamamTarget = onlyListening
+    ? 'تمام الاستماع'
+    : onlyRecitation
+      ? 'تمام التسميع'
+      : 'التمام';
+
+  const aboutTarget = onlyListening
+    ? ' عن تمام الاستماع'
+    : onlyRecitation
+      ? ' عن تمام التسميع'
+      : '';
+
+  const spanIsMoreThanWeek =
+    days.length >= 2 && days[days.length - 1].date > shiftDateStr(days[0].date, 6);
+  const periodPhrase = spanIsMoreThanWeek ? 'الفترة دي' : 'الأسبوع ده';
+
   const greeting = `السلام عليكم ورحمة الله وبركاته\nازيك يا ${firstName} يا حبيبتي عاملة إيه؟ 🌷`;
 
   if (mode === 'consecutive') {
     const variants = [
-      `${greeting}\nبقالك ${countPhrase} مش بتبعتي التمام ليه؟ طمنينا عليكِ.`,
-      `${greeting}\nبقالك ${countPhrase} مش بتبعتي التمام، خير إن شاء الله؟ طمنينا عليكِ.`,
-      `${greeting}\nليه الغياب؟ بقالك ${countPhrase} مش بتبعتي التمام! لو فيه أي ظرف طمنينا.`,
-      `${greeting}\nعدى ${countPhrase} ومش بتبعتي التمام، المانع خير؟`,
-      `${greeting}\nبقالك ${countPhrase} غايبة عن بعت التمام، قلقتينا عليكِ!`,
+      `${greeting}\nبقالك ${countPhrase} مش بتبعتي ${tamamTarget} ليه؟ طمنينا عليكِ.`,
+      `${greeting}\nبقالك ${countPhrase} مش بتبعتي ${tamamTarget}، خير إن شاء الله؟ طمنينا عليكِ.`,
+      `${greeting}\nليه الغياب؟ بقالك ${countPhrase} مش بتبعتي ${tamamTarget}! لو فيه أي ظرف طمنينا.`,
+      `${greeting}\nعدى ${countPhrase} ومش بتبعتي ${tamamTarget}، المانع خير؟`,
+      `${greeting}\nبقالك ${countPhrase} مش بتبعتي ${tamamTarget}، قلقتينا عليكِ!`,
     ];
     return variants[((variantIndex % variants.length) + variants.length) % variants.length];
   }
 
   if (mode === 'excused_check') {
     const variants = [
-      `${greeting}\nعاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام ولا إيه؟`,
-      `${greeting}\nبقالك فترة بعذر، أخبارك إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام إمتى؟`,
-      `${greeting}\nطمنينا عليكِ عاملة إيه دلوقتي؟ وهل هتقدري ترجعي تبعتي التمام ولا لسه؟`,
-      `${greeting}\nمفتقدين تمامك، عاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي التمام قريب؟`,
+      `${greeting}\nعاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي ${tamamTarget} ولا إيه؟`,
+      `${greeting}\nبقالك فترة بعذر، أخبارك إيه دلوقتي؟ وهتقدري ترجعي تبعتي ${tamamTarget} إمتى؟`,
+      `${greeting}\nطمنينا عليكِ عاملة إيه دلوقتي؟ وهل هتقدري ترجعي تبعتي ${tamamTarget} ولا لسه؟`,
+      `${greeting}\nمفتقدينك يا حبيبتي، عاملة إيه دلوقتي؟ وهتقدري ترجعي تبعتي ${tamamTarget} قريب؟`,
     ];
     return variants[((variantIndex % variants.length) + variants.length) % variants.length];
   }
 
   const scatteredVariants = [
-    `${greeting}\nإنتِ غبتي خلال الأسبوع ده ${countPhrase} ليه؟ طمنينا عليكِ.`,
-    `${greeting}\nلاحظنا إنك غبتي ${countPhrase} خلال الأسبوع ده، خير؟`,
-    `${greeting}\nليه غبتي ${countPhrase} خلال الأسبوع ده؟ طمنينا إيه السبب.`,
-    `${greeting}\nالأسبوع ده فاتك ${countPhrase} بدون بعت التمام، المانع خير؟`,
-    `${greeting}\nغبتي خلال الأسبوع ده ${countPhrase}، عايزين نعرف السبب ونطمن عليكِ.`,
+    `${greeting}\nإنتِ غبتي خلال ${periodPhrase} ${countPhrase}${aboutTarget} ليه؟ طمنينا عليكِ.`,
+    `${greeting}\nلاحظنا إنك غبتي ${countPhrase}${aboutTarget} خلال ${periodPhrase}، خير؟`,
+    `${greeting}\nليه غبتي ${countPhrase}${aboutTarget} خلال ${periodPhrase}؟ طمنينا إيه السبب.`,
+    `${greeting}\n${periodPhrase} فاتك ${countPhrase} بدون بعت ${tamamTarget}، المانع خير؟`,
+    `${greeting}\nغبتي خلال ${periodPhrase} ${countPhrase}${aboutTarget}، عايزين نعرف السبب ونطمن عليكِ.`,
   ];
   return scatteredVariants[((variantIndex % scatteredVariants.length) + scatteredVariants.length) % scatteredVariants.length];
 }
 
+interface WindowQualification {
+  mode: FollowUpMode;
+  consecutiveDays: CombinedDayItem[];
+  weekAbsentDays: CombinedDayItem[];
+  consecutiveExcusedDays: CombinedDayItem[];
+  weekExcusedDays: CombinedDayItem[];
+  displayDays: CombinedDayItem[];
+}
+
+function evaluateDatesQualification(
+  db: AppDB,
+  m: Member,
+  datesAsc: string[],
+  rangeStart: string,
+  rangeEnd: string
+): WindowQualification | null {
+  if (!datesAsc.length) return null;
+
+  // 1. Latest contiguous run of >= 2 absent days within datesAsc
+  let consecutiveDays: CombinedDayItem[] = [];
+  let absRun: CombinedDayItem[] = [];
+  for (const d of datesAsc) {
+    const state = getMemberCombinedDayState(db, m, d);
+    if (state === 'absent') {
+      absRun.push({
+        date: d,
+        listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'absent',
+        recitation: db.attendance[d]?.recitation?.[m.id] === 'absent',
+      });
+    } else if (state !== 'unmarked' || absRun.length > 0) {
+      // Any recorded non-absent state ends the run; keep latest qualifying run
+      if (state === 'unmarked') {
+        // An unmarked day when other members were recorded breaks intermediate continuity
+        if (absRun.length >= 2) consecutiveDays = absRun;
+        absRun = [];
+      } else {
+        if (absRun.length >= 2) consecutiveDays = absRun;
+        absRun = [];
+      }
+    }
+  }
+  if (absRun.length >= 2) consecutiveDays = absRun;
+
+  // 2. Latest contiguous run of >= 4 excused days within datesAsc
+  let consecutiveExcusedDays: CombinedDayItem[] = [];
+  let excRun: CombinedDayItem[] = [];
+  for (const d of datesAsc) {
+    const state = getMemberCombinedDayState(db, m, d);
+    if (state === 'excused') {
+      excRun.push({
+        date: d,
+        listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'excused',
+        recitation: db.attendance[d]?.recitation?.[m.id] === 'excused',
+      });
+    } else if (state !== 'unmarked' || excRun.length > 0) {
+      if (excRun.length >= 4) consecutiveExcusedDays = excRun;
+      excRun = [];
+    }
+  }
+  if (excRun.length >= 4) consecutiveExcusedDays = excRun;
+
+  // 3. Scattered absent & excused days (both within [rangeStart, rangeEnd] and overall since last present)
+  const weekAbsentDays: CombinedDayItem[] = [];
+  const allAbsentDays: CombinedDayItem[] = [];
+  const weekExcusedDays: CombinedDayItem[] = [];
+  const allExcusedDays: CombinedDayItem[] = [];
+
+  for (const d of datesAsc) {
+    const state = getMemberCombinedDayState(db, m, d);
+    const inWeek = d >= rangeStart && d <= rangeEnd;
+    if (state === 'absent') {
+      const item: CombinedDayItem = {
+        date: d,
+        listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'absent',
+        recitation: db.attendance[d]?.recitation?.[m.id] === 'absent',
+      };
+      allAbsentDays.push(item);
+      if (inWeek) weekAbsentDays.push(item);
+    } else if (state === 'excused') {
+      const item: CombinedDayItem = {
+        date: d,
+        listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'excused',
+        recitation: db.attendance[d]?.recitation?.[m.id] === 'excused',
+      };
+      allExcusedDays.push(item);
+      if (inWeek) weekExcusedDays.push(item);
+    }
+  }
+
+  const isConsecutiveAbsent = consecutiveDays.length >= 2;
+  const scatteredSource = weekAbsentDays.length >= 3 ? weekAbsentDays : allAbsentDays;
+  const isScatteredAbsent = scatteredSource.length >= 3;
+  const excusedSource =
+    consecutiveExcusedDays.length >= 4
+      ? consecutiveExcusedDays
+      : weekExcusedDays.length >= 4
+        ? weekExcusedDays
+        : allExcusedDays;
+  const isExcusedLong = excusedSource.length >= 4;
+
+  if (!isConsecutiveAbsent && !isScatteredAbsent && !isExcusedLong) return null;
+
+  let mode: FollowUpMode;
+  let displayDays: CombinedDayItem[];
+  if (isConsecutiveAbsent) {
+    mode = 'consecutive';
+    displayDays = consecutiveDays;
+  } else if (isScatteredAbsent) {
+    mode = 'scattered';
+    displayDays = scatteredSource;
+  } else {
+    mode = 'excused_check';
+    displayDays = excusedSource;
+  }
+
+  return {
+    mode,
+    consecutiveDays,
+    weekAbsentDays: scatteredSource,
+    consecutiveExcusedDays,
+    weekExcusedDays: weekExcusedDays.length >= 4 ? weekExcusedDays : allExcusedDays,
+    displayDays,
+  };
+}
+
 /**
  * Computes members eligible for automated WhatsApp follow-up:
- * 1) >= 3 consecutive absent days up to `currentDate` (takes priority even if scattered days also exist)
- * 2) >= 4 absent days within `[weekStart, weekEnd]`
- * 3) >= 4 excused days (consecutive up to `currentDate` or within `[weekStart, weekEnd]`)
+ * 1) >= 2 consecutive absent days (takes priority)
+ * 2) >= 3 scattered absent days
+ * 3) >= 4 excused days
  * - Same-day Listening + Recitation always counts strictly as 1 day.
+ * - Members remain in the follow-up list until they record `present` (التمام) after their absences.
+ * - Marking "تم الإرسال" sets `followUpResetDate`: the member stays visible (`alreadyContacted: true`)
+ *   until she records `present`, while new follow-up counting restarts from 0 after `followUpResetDate`.
  */
 export function computeThreeDayAbsenceFollowUps(
   db: AppDB,
@@ -163,8 +321,7 @@ export function computeThreeDayAbsenceFollowUps(
   currentDate: string,
   weekStart?: string,
   weekEnd?: string,
-  memberSendCounts?: Record<string, number>,
-  overrideResetDates?: Record<string, string | undefined>
+  memberSendCounts?: Record<string, number>
 ): ThreeDayAbsenceFollowUp[] {
   if (!group || !members.length) return [];
 
@@ -184,121 +341,82 @@ export function computeThreeDayAbsenceFollowUps(
     })
     .sort();
 
-  const datesUpToCurrentDesc = groupRecordedDates
-    .filter((d) => d <= currentDate && (!absenceStart || d >= absenceStart))
-    .sort((a, b) => b.localeCompare(a));
-
-  const datesInWeekAsc = groupRecordedDates.filter((d) => d >= rangeStart && d <= rangeEnd);
+  const datesUpToCurrentAsc = groupRecordedDates.filter(
+    (d) => d <= currentDate && (!absenceStart || d >= absenceStart)
+  );
 
   const results: ThreeDayAbsenceFollowUp[] = [];
 
   members.forEach((m) => {
-    const resetDate =
-      overrideResetDates && m.id in overrideResetDates
-        ? overrideResetDates[m.id] || ''
-        : m.followUpResetDate || '';
+    const resetDate = m.followUpResetDate || '';
 
-    // 1. Consecutive absent streak ending at latest recorded date <= currentDate (after resetDate)
-    const consecutiveAbsentDesc: CombinedDayItem[] = [];
-    let absStarted = false;
-    for (const d of datesUpToCurrentDesc) {
-      if (resetDate && d <= resetDate) break;
-      const state = getMemberCombinedDayState(db, m, d);
-      if (!absStarted && state === 'unmarked') continue;
-      absStarted = true;
-      if (state === 'absent') {
-        consecutiveAbsentDesc.push({
-          date: d,
-          listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'absent',
-          recitation: db.attendance[d]?.recitation?.[m.id] === 'absent',
-        });
-      } else {
+    // Find the latest date <= currentDate where this member completed `present` (التمام)
+    let lastPresentDate = '';
+    for (let i = datesUpToCurrentAsc.length - 1; i >= 0; i--) {
+      const d = datesUpToCurrentAsc[i];
+      if (getMemberCombinedDayState(db, m, d) === 'present') {
+        lastPresentDate = d;
         break;
       }
     }
-    const consecutiveDays = [...consecutiveAbsentDesc].reverse();
 
-    // 2. Consecutive excused streak ending at latest recorded date <= currentDate (after resetDate)
-    const consecutiveExcusedDesc: CombinedDayItem[] = [];
-    let excStarted = false;
-    for (const d of datesUpToCurrentDesc) {
-      if (resetDate && d <= resetDate) break;
-      const state = getMemberCombinedDayState(db, m, d);
-      if (!excStarted && state === 'unmarked') continue;
-      excStarted = true;
-      if (state === 'excused') {
-        consecutiveExcusedDesc.push({
-          date: d,
-          listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'excused',
-          recitation: db.attendance[d]?.recitation?.[m.id] === 'excused',
-        });
+    // All recorded dates strictly after lastPresentDate (member has NOT done التمام since then)
+    const datesSincePresentAsc = datesUpToCurrentAsc.filter(
+      (d) => !lastPresentDate || d > lastPresentDate
+    );
+
+    const fullQual = evaluateDatesQualification(db, m, datesSincePresentAsc, rangeStart, rangeEnd);
+    if (!fullQual) return;
+
+    // Check if member was already messaged (resetDate) and whether she re-qualified strictly after resetDate
+    let chosenQual = fullQual;
+    let alreadyContacted = false;
+
+    if (resetDate && (!lastPresentDate || resetDate >= lastPresentDate)) {
+      const datesAfterResetAsc = datesSincePresentAsc.filter((d) => d > resetDate);
+      const postResetQual = evaluateDatesQualification(
+        db,
+        m,
+        datesAfterResetAsc,
+        rangeStart,
+        rangeEnd
+      );
+      if (postResetQual) {
+        // Re-qualified after reset -> new follow-up message needed!
+        chosenQual = postResetQual;
+        alreadyContacted = false;
       } else {
-        break;
-      }
-    }
-    const consecutiveExcusedDays = [...consecutiveExcusedDesc].reverse();
-
-    // 3. Weekly absent & excused days within [rangeStart, rangeEnd] after resetDate (deduplicated per date)
-    const weekAbsentDays: CombinedDayItem[] = [];
-    const weekExcusedDays: CombinedDayItem[] = [];
-    for (const d of datesInWeekAsc) {
-      if (resetDate && d <= resetDate) continue;
-      const state = getMemberCombinedDayState(db, m, d);
-      if (state === 'absent') {
-        weekAbsentDays.push({
-          date: d,
-          listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'absent',
-          recitation: db.attendance[d]?.recitation?.[m.id] === 'absent',
-        });
-      } else if (state === 'excused') {
-        weekExcusedDays.push({
-          date: d,
-          listening: !m.recitationOnly && db.attendance[d]?.listening?.[m.id] === 'excused',
-          recitation: db.attendance[d]?.recitation?.[m.id] === 'excused',
-        });
+        // Still hasn't done التمام, and hasn't accumulated a new qualifying round after resetDate yet
+        alreadyContacted = true;
       }
     }
 
-    const isConsecutiveAbsent = consecutiveDays.length >= 3;
-    const isScatteredAbsent = weekAbsentDays.length >= 4;
-    const isExcusedLong = consecutiveExcusedDays.length >= 4 || weekExcusedDays.length >= 4;
-
-    if (!isConsecutiveAbsent && !isScatteredAbsent && !isExcusedLong) return;
-
-    let mode: FollowUpMode;
-    let displayDays: CombinedDayItem[];
-    if (isConsecutiveAbsent) {
-      mode = 'consecutive';
-      displayDays = consecutiveDays;
-    } else if (isScatteredAbsent) {
-      mode = 'scattered';
-      displayDays = weekAbsentDays;
-    } else if (consecutiveExcusedDays.length >= 4) {
-      mode = 'excused_check';
-      displayDays = consecutiveExcusedDays;
-    } else {
-      mode = 'excused_check';
-      displayDays = weekExcusedDays;
-    }
-
-    const latestDay = displayDays[displayDays.length - 1]?.date || currentDate;
+    const latestDay =
+      chosenQual.displayDays[chosenQual.displayDays.length - 1]?.date || currentDate;
     const priorSends = memberSendCounts?.[m.id] || 0;
     const defaultVariant =
-      (hashSeed(`${m.id}_${mode}_${latestDay}_${displayDays.length}`) + priorSends) %
-      getFollowUpVariantCount(mode);
+      (hashSeed(`${m.id}_${chosenQual.mode}_${latestDay}_${chosenQual.displayDays.length}`) +
+        priorSends) %
+      getFollowUpVariantCount(chosenQual.mode);
 
-    const message = buildPersonalizedFollowUpMessage(m, mode, displayDays, defaultVariant);
+    const message = buildPersonalizedFollowUpMessage(
+      m,
+      chosenQual.mode,
+      chosenQual.displayDays,
+      defaultVariant
+    );
     const waPhone = normalizePhoneForWhatsApp(m.phone);
     const waUrl = buildWhatsAppUrl(m.phone, message);
 
     results.push({
       member: m,
-      mode,
-      consecutiveDays,
-      weekAbsentDays,
-      consecutiveExcusedDays,
-      weekExcusedDays,
-      displayDays,
+      mode: chosenQual.mode,
+      consecutiveDays: chosenQual.consecutiveDays,
+      weekAbsentDays: chosenQual.weekAbsentDays,
+      consecutiveExcusedDays: chosenQual.consecutiveExcusedDays,
+      weekExcusedDays: chosenQual.weekExcusedDays,
+      displayDays: chosenQual.displayDays,
+      alreadyContacted,
       defaultVariant,
       message,
       waPhone,
@@ -313,6 +431,7 @@ export function computeThreeDayAbsenceFollowUps(
   };
 
   return results.sort((a, b) => {
+    if (a.alreadyContacted !== b.alreadyContacted) return a.alreadyContacted ? 1 : -1;
     if (a.mode !== b.mode) return priority[a.mode] - priority[b.mode];
     if (b.displayDays.length !== a.displayDays.length) return b.displayDays.length - a.displayDays.length;
     return a.member.name.localeCompare(b.member.name, 'ar');
