@@ -38,7 +38,6 @@ import {
   copyToClipboard,
   formatArabicDate,
   getAbsenceCount,
-  getShortDayChipParts,
   getTodayStr,
   normalizeArabicText,
   normalizePassword,
@@ -310,12 +309,6 @@ export default function App() {
     }
     return [];
   }, [session, db.groups]);
-
-  // 7-day thumb strip centered around currentDate
-  const dateStrip = useMemo(() => {
-    const offsets = [-3, -2, -1, 0, 1, 2, 3];
-    return offsets.map((off) => shiftDateStr(currentDate, off));
-  }, [currentDate]);
 
   // Sync dashboard month/custom defaults whenever group changes
   useEffect(() => {
@@ -739,6 +732,26 @@ export default function App() {
     showToast(cleanPhone ? `تم حفظ رقم الواتساب لـ "${existing.name}"` : 'تم مسح رقم الهاتف');
   };
 
+  const handleSaveMemberFollowUpReset = (memberId: string, resetDate: string) => {
+    const cleanReset = resetDate.trim();
+    let updatedMember: Member | null = null;
+    commitDB((prev) => ({
+      ...prev,
+      members: prev.members.map((m) => {
+        if (m.id !== memberId) return m;
+        const { followUpResetDate: _oldReset, ...rest } = m;
+        updatedMember = {
+          ...rest,
+          ...(cleanReset ? { followUpResetDate: cleanReset } : {}),
+        };
+        return updatedMember;
+      }),
+    }));
+    if (updatedMember) {
+      cloudSaveMember(updatedMember);
+    }
+  };
+
   const handleToggleRecitationOnly = (memberId: string) => {
     const existing = db.members.find((m) => m.id === memberId);
     if (!existing) return;
@@ -1135,7 +1148,7 @@ export default function App() {
               </section>
             )}
 
-            {/* Date Picker + Horizontal 7-Day Thumb Scroller + Today's Stats */}
+            {/* Date Navigation + Today's Stats */}
             <section className="bg-white dark:bg-[#131f1b] rounded-2xl p-3.5 sm:p-4 border border-slate-200/80 dark:border-emerald-900/50 shadow-sm space-y-3">
               <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2.5">
                 <div className="min-w-0">
@@ -1144,16 +1157,16 @@ export default function App() {
                     {formatArabicDate(currentDate)}
                   </div>
                 </div>
-                <div className="flex items-center gap-1.5 shrink-0">
-                  {currentDate !== getTodayStr() && (
-                    <button
-                      type="button"
-                      onClick={() => setCurrentDate(getTodayStr())}
-                      className="min-h-[40px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-xs font-extrabold cursor-pointer"
-                    >
-                      اليوم
-                    </button>
-                  )}
+                <div className="flex flex-wrap items-center gap-1.5 shrink-0">
+                  <button
+                    type="button"
+                    onClick={() => setCurrentDate((d) => shiftDateStr(d, -1))}
+                    aria-label="اليوم السابق"
+                    className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] hover:bg-slate-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 text-xs font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <ChevronRight className="w-3.5 h-3.5" />
+                    <span>السابق</span>
+                  </button>
                   <div className="relative flex items-center">
                     <Calendar className="w-3.5 h-3.5 text-slate-400 absolute right-2.5 pointer-events-none" />
                     <input
@@ -1165,53 +1178,25 @@ export default function App() {
                       className="min-h-[40px] pr-8 pl-2.5 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50 dark:bg-[#0f1916] text-xs font-bold tabular-nums"
                     />
                   </div>
+                  <button
+                    type="button"
+                    onClick={() => setCurrentDate((d) => shiftDateStr(d, 1))}
+                    aria-label="اليوم التالي"
+                    className="min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] hover:bg-slate-50 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-200 text-xs font-extrabold inline-flex items-center gap-1 transition-colors cursor-pointer"
+                  >
+                    <span>التالي</span>
+                    <ChevronLeft className="w-3.5 h-3.5" />
+                  </button>
+                  {currentDate !== getTodayStr() && (
+                    <button
+                      type="button"
+                      onClick={() => setCurrentDate(getTodayStr())}
+                      className="min-h-[40px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 text-xs font-extrabold cursor-pointer"
+                    >
+                      اليوم
+                    </button>
+                  )}
                 </div>
-              </div>
-
-              {/* 7-day thumb strip */}
-              <div className="flex items-center gap-1">
-                <button
-                  type="button"
-                  onClick={() => setCurrentDate((d) => shiftDateStr(d, -1))}
-                  aria-label="اليوم السابق"
-                  className="min-h-[48px] min-w-[36px] rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50 dark:bg-[#0f1916] flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 cursor-pointer"
-                >
-                  <ChevronRight className="w-4 h-4" />
-                </button>
-                <div className="flex-1 grid grid-cols-7 gap-1 overflow-x-auto no-scrollbar">
-                  {dateStrip.map((dStr) => {
-                    const { dayName, dayNum } = getShortDayChipParts(dStr);
-                    const active = dStr === currentDate;
-                    const isToday = dStr === getTodayStr();
-                    return (
-                      <button
-                        key={dStr}
-                        type="button"
-                        onClick={() => setCurrentDate(dStr)}
-                        className={`min-h-[48px] px-1 py-1 rounded-xl flex flex-col items-center justify-center transition-colors cursor-pointer ${
-                          active
-                            ? 'bg-emerald-700 text-white shadow-sm'
-                            : isToday
-                              ? 'bg-emerald-50 dark:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800'
-                              : 'bg-slate-50 dark:bg-[#0f1916] text-slate-600 dark:text-slate-300 hover:bg-slate-100 dark:hover:bg-emerald-950/30'
-                        }`}
-                      >
-                        <span className="text-[10px] font-bold leading-tight truncate max-w-full">
-                          {dayName.replace('ال', '')}
-                        </span>
-                        <span className="text-xs font-extrabold tabular-nums mt-0.5">{dayNum}</span>
-                      </button>
-                    );
-                  })}
-                </div>
-                <button
-                  type="button"
-                  onClick={() => setCurrentDate((d) => shiftDateStr(d, 1))}
-                  aria-label="اليوم التالي"
-                  className="min-h-[48px] min-w-[36px] rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50 dark:bg-[#0f1916] flex items-center justify-center text-slate-600 dark:text-slate-300 shrink-0 cursor-pointer"
-                >
-                  <ChevronLeft className="w-4 h-4" />
-                </button>
               </div>
 
               {/* Today's 3-stat compact bar */}
@@ -1604,6 +1589,7 @@ export default function App() {
             members={groupMembers}
             currentDate={currentDate}
             onSaveMemberPhone={handleSaveMemberPhone}
+            onSaveMemberFollowUpReset={handleSaveMemberFollowUpReset}
             showToast={showToast}
           />
 
