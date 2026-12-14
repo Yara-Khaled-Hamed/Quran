@@ -116,6 +116,7 @@ export function normalizeDB(rawData: unknown): AppDB {
       ...m,
       recitationOnly: Boolean(m.recitationOnly),
       ...(m.phone ? { phone: String(m.phone).trim() } : {}),
+      ...(m.followUpResetDate ? { followUpResetDate: String(m.followUpResetDate) } : {}),
     })),
     partnerships: objToArray<Partnership>(data.partnerships).map((p) => ({
       ...p,
