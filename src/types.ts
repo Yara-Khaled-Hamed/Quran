@@ -21,6 +21,7 @@ export interface Member {
   name: string;
   recitationOnly: boolean;
   phone?: string;
+  followUpResetDate?: string;
 }
 
 export interface Partnership {
