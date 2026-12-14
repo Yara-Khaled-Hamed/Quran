@@ -57,9 +57,10 @@ export const RecitationTab: React.FC<RecitationTabProps> = ({
 }) => {
   const [searchQ, setSearchQ] = useState('');
   const [filter, setFilter] = useState<RecitationFilter>('all');
-  const [quickOpen, setQuickOpen] = useState(true);
+  const [quickOpen, setQuickOpen] = useState(false);
   const [unifiedInput, setUnifiedInput] = useState('');
   const [autoRest, setAutoRest] = useState(true);
+  const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
 
   const sortedPartnerships = useMemo(
     () => [...partnerships].sort((a, b) => (a.number || 999) - (b.number || 999)),
@@ -282,167 +283,172 @@ export const RecitationTab: React.FC<RecitationTabProps> = ({
 
   return (
     <div className="space-y-3.5 animate-fade-in">
-      {/* Primary Toolbar */}
-      <div className="bg-white dark:bg-[#131f1b] rounded-2xl p-4 border border-slate-200/80 dark:border-emerald-900/50 shadow-sm space-y-3">
-        <button
-          type="button"
-          onClick={onCopyAbsence}
-          className="w-full min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform cursor-pointer"
-        >
-          <Copy className="w-4 h-4 shrink-0" />
-          <span>نسخ رسالة غياب التسميع لليوم (مع الإنذارات 🔴)</span>
-        </button>
-
-        {members.length > 0 && (
-          <div className="text-center text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-            المُسجَّل اليوم: {counts.recorded} من {members.length} · المتبقي: {counts.unmarked}
-          </div>
-        )}
-
-        {/* Quick Unified Box */}
-        <div className="rounded-2xl bg-emerald-50/60 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/70 p-3.5 space-y-2.5">
+      {/* Compact Primary Toolbar */}
+      <div className="bg-white dark:bg-[#131f1b] rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 dark:border-emerald-900/50 shadow-sm space-y-2.5">
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onCopyAbsence}
+            className="min-h-[40px] px-3 rounded-xl bg-gradient-to-l from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-xs sm:text-[13px] inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Copy className="w-3.5 h-3.5 shrink-0" />
+            <span>نسخ رسالة الغياب</span>
+          </button>
           <button
             type="button"
             onClick={() => setQuickOpen((v) => !v)}
-            className="w-full flex items-center justify-between text-sm font-extrabold text-emerald-900 dark:text-emerald-300 cursor-pointer"
+            className={`min-h-[40px] px-3 rounded-xl font-bold text-xs sm:text-[13px] inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+              quickOpen
+                ? 'bg-emerald-700 text-white border-emerald-700'
+                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
+            }`}
           >
-            <span className="inline-flex items-center gap-1.5">
-              <Zap className="w-4 h-4 text-amber-600 dark:text-amber-400" />
-              <span>تسجيل سريع (بالأرقام والأسماء معاً)</span>
-            </span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${quickOpen ? 'rotate-180' : ''}`} />
+            <Zap className="w-3.5 h-3.5 shrink-0 text-amber-500" />
+            <span>تسجيل سريع</span>
+            <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${quickOpen ? 'rotate-180' : ''}`} />
           </button>
-
-          {quickOpen && (
-            <div className="space-y-2.5 pt-1">
-              <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
-                اكتبي أرقام الرفقاء (مثل <code>1 3 5</code>) أو الأسماء (كل اسم في سطر أو بفاصلة <code>،</code>).
-              </p>
-              <textarea
-                dir="rtl"
-                rows={3}
-                value={unifiedInput}
-                onChange={(e) => setUnifiedInput(e.target.value)}
-                placeholder={'مثال: 1 3 5\nندى إمام، مريم كرم'}
-                className="w-full p-3 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm"
-              />
-
-              {unifiedPreview && (
-                <div className="p-2.5 rounded-xl bg-white dark:bg-[#0f1916] border border-dashed border-slate-300 dark:border-emerald-800 space-y-1.5 text-xs">
-                  <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
-                    إجمالي المحددين ({unifiedPreview.matchedIds.length}):
-                  </div>
-                  {unifiedPreview.foundNumberLines.map((fn) => (
-                    <div key={fn.num}>
-                      <strong>
-                        رقم {fn.num}
-                        {fn.excused ? ' (بعذر)' : ''}:
-                      </strong>{' '}
-                      {fn.names.join(' ، ')}
-                    </div>
-                  ))}
-                  {unifiedPreview.matchedIndividual.length > 0 && (
-                    <div className="flex flex-wrap gap-1.5 pt-1">
-                      {unifiedPreview.matchedIndividual.map((m) => {
-                        const isExc = unifiedPreview.excusedSet.has(m.id);
-                        return (
-                          <span
-                            key={m.id}
-                            className={`px-2.5 py-0.5 rounded-full border font-bold ${
-                              isExc
-                                ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-800 dark:text-amber-200'
-                                : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 text-emerald-800 dark:text-emerald-200'
-                            }`}
-                          >
-                            {m.name}
-                            {isExc ? ' (بعذر)' : ''}
-                          </span>
-                        );
-                      })}
-                    </div>
-                  )}
-                  {!unifiedPreview.matchedIds.length && (
-                    <div className="text-slate-500">لم تتم مطابقة أي رقم رفقاء أو اسم عضو بعد.</div>
-                  )}
-                  {unifiedPreview.missingNums.length > 0 && (
-                    <div className="text-red-600 dark:text-red-400 font-bold">
-                      ⚠️ أرقام رفقاء غير موجودة: {unifiedPreview.missingNums.join(' ، ')}
-                    </div>
-                  )}
-                  {unifiedPreview.ambiguous.map((a, idx) => (
-                    <div key={idx} className="text-amber-700 dark:text-amber-300 font-bold">
-                      ⚠️ «{a.entry}» يطابق أكثر من عضو ({a.names.join('، ')}) — اكتبي الاسم الثنائي
-                    </div>
-                  ))}
-                  {unifiedPreview.unmatched.length > 0 && (
-                    <div className="text-red-600 dark:text-red-400 font-bold">
-                      ❌ أسماء غير موجودة: {unifiedPreview.unmatched.join(' ، ')}
-                    </div>
-                  )}
-                </div>
-              )}
-
-              <label className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 cursor-pointer min-h-[36px]">
-                <input
-                  type="checkbox"
-                  checked={autoRest}
-                  onChange={(e) => setAutoRest(e.target.checked)}
-                  className="w-4 h-4 accent-emerald-700"
-                />
-                <span>تسجيل باقي غير المسجلين بالعكس تلقائياً (مثلاً الباقي حضور عند تسجيل الغياب)</span>
-              </label>
-
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleApplyUnified('present')}
-                  className="min-h-[44px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
-                >
-                  ✅ تسجيل حضور (سمّع)
-                </button>
-                <button
-                  type="button"
-                  onClick={() => handleApplyUnified('absent')}
-                  className="min-h-[44px] rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer"
-                >
-                  ❌ تسجيل غياب
-                </button>
-              </div>
-            </div>
-          )}
         </div>
 
-        <hr className="border-slate-100 dark:border-emerald-900/40" />
+        {/* Collapsible Quick Unified Box */}
+        {quickOpen && (
+          <div className="rounded-xl bg-emerald-50/60 dark:bg-emerald-950/35 border border-emerald-200/80 dark:border-emerald-800/70 p-3 space-y-2 animate-fade-in">
+            <div className="flex items-center justify-between gap-2">
+              <strong className="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300">
+                تسجيل سريع بالأرقام والأسماء معاً
+              </strong>
+              <button
+                type="button"
+                onClick={() => setQuickOpen(false)}
+                className="min-h-[34px] px-2.5 rounded-lg border border-emerald-200 dark:border-emerald-800 bg-white/80 dark:bg-[#0f1916] text-xs font-bold cursor-pointer"
+              >
+                إغلاق
+              </button>
+            </div>
+            <p className="text-xs text-slate-600 dark:text-slate-300 leading-relaxed">
+              اكتبي أرقام الرفقاء (مثل <code>1 3 5</code>) أو الأسماء (كل اسم في سطر أو بفاصلة <code>،</code>).
+            </p>
+            <textarea
+              dir="rtl"
+              rows={3}
+              value={unifiedInput}
+              onChange={(e) => setUnifiedInput(e.target.value)}
+              placeholder={'مثال: 1 3 5\nندى إمام، مريم كرم'}
+              className="w-full p-2.5 rounded-xl border border-emerald-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm"
+            />
+
+            {unifiedPreview && (
+              <div className="p-2.5 rounded-xl bg-white dark:bg-[#0f1916] border border-dashed border-slate-300 dark:border-emerald-800 space-y-1.5 text-xs">
+                <div className="font-extrabold text-emerald-800 dark:text-emerald-300">
+                  إجمالي المحددين ({unifiedPreview.matchedIds.length}):
+                </div>
+                {unifiedPreview.foundNumberLines.map((fn) => (
+                  <div key={fn.num}>
+                    <strong>
+                      رقم {fn.num}
+                      {fn.excused ? ' (بعذر)' : ''}:
+                    </strong>{' '}
+                    {fn.names.join(' ، ')}
+                  </div>
+                ))}
+                {unifiedPreview.matchedIndividual.length > 0 && (
+                  <div className="flex flex-wrap gap-1.5 pt-1">
+                    {unifiedPreview.matchedIndividual.map((m) => {
+                      const isExc = unifiedPreview.excusedSet.has(m.id);
+                      return (
+                        <span
+                          key={m.id}
+                          className={`px-2.5 py-0.5 rounded-full border font-bold ${
+                            isExc
+                              ? 'bg-amber-50 dark:bg-amber-950/50 border-amber-300 text-amber-800 dark:text-amber-200'
+                              : 'bg-emerald-50 dark:bg-emerald-950/50 border-emerald-300 text-emerald-800 dark:text-emerald-200'
+                          }`}
+                        >
+                          {m.name}
+                          {isExc ? ' (بعذر)' : ''}
+                        </span>
+                      );
+                    })}
+                  </div>
+                )}
+                {!unifiedPreview.matchedIds.length && (
+                  <div className="text-slate-500">لم تتم مطابقة أي رقم رفقاء أو اسم عضو بعد.</div>
+                )}
+                {unifiedPreview.missingNums.length > 0 && (
+                  <div className="text-red-600 dark:text-red-400 font-bold">
+                    ⚠️ أرقام رفقاء غير موجودة: {unifiedPreview.missingNums.join(' ، ')}
+                  </div>
+                )}
+                {unifiedPreview.ambiguous.map((a, idx) => (
+                  <div key={idx} className="text-amber-700 dark:text-amber-300 font-bold">
+                    ⚠️ «{a.entry}» يطابق أكثر من عضو ({a.names.join('، ')}) — اكتبي الاسم الثنائي
+                  </div>
+                ))}
+                {unifiedPreview.unmatched.length > 0 && (
+                  <div className="text-red-600 dark:text-red-400 font-bold">
+                    ❌ أسماء غير موجودة: {unifiedPreview.unmatched.join(' ، ')}
+                  </div>
+                )}
+              </div>
+            )}
+
+            <label className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 cursor-pointer min-h-[34px]">
+              <input
+                type="checkbox"
+                checked={autoRest}
+                onChange={(e) => setAutoRest(e.target.checked)}
+                className="w-4 h-4 accent-emerald-700"
+              />
+              <span>تسجيل باقي غير المسجلين بالعكس تلقائياً</span>
+            </label>
+
+            <div className="grid grid-cols-2 gap-2">
+              <button
+                type="button"
+                onClick={() => handleApplyUnified('present')}
+                className="min-h-[40px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
+              >
+                ✅ تسجيل حضور (سمّع)
+              </button>
+              <button
+                type="button"
+                onClick={() => handleApplyUnified('absent')}
+                className="min-h-[40px] rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer"
+              >
+                ❌ تسجيل غياب
+              </button>
+            </div>
+          </div>
+        )}
 
         {/* Search & Filter */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder="ابحث برقم الرفقاء (مثال: 5) أو بالاسم..."
-              className="w-full min-h-[44px] pr-9 pl-9 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm"
+              className="w-full min-h-[40px] pr-9 pl-9 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50/70 dark:bg-[#0f1916] text-xs sm:text-sm"
             />
             {searchQ && (
               <button
                 type="button"
                 onClick={() => setSearchQ('')}
                 aria-label="مسح البحث"
-                className="absolute left-1 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-500 cursor-pointer"
+                className="absolute left-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:w-52 shrink-0">
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as RecitationFilter)}
               aria-label="تصفية قائمة التسميع"
-              className="flex-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm font-bold tabular-nums cursor-pointer"
+              className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50/70 dark:bg-[#0f1916] text-xs sm:text-sm font-bold tabular-nums cursor-pointer"
             >
               <option value="all">الكل ({members.length})</option>
               <option value="unmarked">⏳ لم يُسجل ({counts.unmarked})</option>
@@ -455,7 +461,7 @@ export const RecitationTab: React.FC<RecitationTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
+                className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
               >
                 الكل
               </button>
@@ -463,41 +469,76 @@ export const RecitationTab: React.FC<RecitationTabProps> = ({
           </div>
         </div>
 
-        {/* Bulk Controls */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={onMarkAllPresent}
-            className="min-h-[44px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <CheckCheck className="w-4 h-4" />
-            <span>تحضير الكل</span>
-          </button>
-          <button
-            type="button"
-            onClick={onMarkRemainingAbsent}
-            className="min-h-[44px] px-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <UserX className="w-4 h-4" />
-            <span>الباقي غياب</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!Object.keys(dayRecitation).length) return showToast('لا يوجد تسجيل في التسميع لهذا اليوم');
-              onConfirm({
-                title: 'مسح تسجيل التسميع لليوم',
-                message: 'هل تريد مسح جميع تسجيلات التسميع لهذا اليوم؟',
-                confirmLabel: 'نعم، مسح',
-                danger: true,
-                onConfirm: onClearDay,
-              });
-            }}
-            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 text-slate-700 dark:text-slate-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>مسح اليوم</span>
-          </button>
+        {/* Status Summary + Single Bulk Actions Menu Button */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          {members.length > 0 ? (
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+              المُسجَّل: {counts.recorded}/{members.length} · المتبقي: {counts.unmarked}
+            </div>
+          ) : (
+            <span />
+          )}
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setBulkMenuOpen((v) => !v)}
+              aria-expanded={bulkMenuOpen}
+              className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-emerald-800 bg-slate-50/90 dark:bg-[#0f1916] hover:bg-slate-100 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>إجراءات سريعة</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {bulkMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setBulkMenuOpen(false)} />
+                <div className="absolute left-0 top-full mt-1.5 z-40 w-44 rounded-xl bg-white dark:bg-[#131f1b] border border-slate-200 dark:border-emerald-800 shadow-lg p-1.5 space-y-1 animate-fade-in">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      onMarkAllPresent();
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <CheckCheck className="w-4 h-4 shrink-0" />
+                    <span>تحضير الكل</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      onMarkRemainingAbsent();
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-red-700 dark:text-red-300 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <UserX className="w-4 h-4 shrink-0" />
+                    <span>الباقي غياب</span>
+                  </button>
+                  <div className="border-t border-slate-100 dark:border-emerald-900/50 my-0.5" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      if (!Object.keys(dayRecitation).length) return showToast('لا يوجد تسجيل في التسميع لهذا اليوم');
+                      onConfirm({
+                        title: 'مسح تسجيل التسميع لليوم',
+                        message: 'هل تريد مسح جميع تسجيلات التسميع لهذا اليوم؟',
+                        confirmLabel: 'نعم، مسح',
+                        danger: true,
+                        onConfirm: onClearDay,
+                      });
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-slate-100 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>مسح اليوم</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
