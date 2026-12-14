@@ -11,6 +11,7 @@ import {
   Trash2,
   UserX,
   X,
+  Zap,
 } from 'lucide-react';
 import type { AttendanceStatus, ConfirmDialogState, Member } from '../types';
 import {
@@ -60,6 +61,8 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
   const [batchText, setBatchText] = useState('');
   const [batchAutoRest, setBatchAutoRest] = useState(false);
   const [excludedIds, setExcludedIds] = useState<Set<string>>(new Set());
+  const [recordMenuOpen, setRecordMenuOpen] = useState(false);
+  const [bulkMenuOpen, setBulkMenuOpen] = useState(false);
 
   const counts = useMemo(() => {
     let absent = 0;
@@ -150,49 +153,69 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
 
   return (
     <div className="space-y-3.5 animate-fade-in">
-      {/* Primary Toolbar Card */}
-      <div className="bg-white dark:bg-[#131f1b] rounded-2xl p-4 border border-slate-200/80 dark:border-emerald-900/50 shadow-sm space-y-3">
-        <button
-          type="button"
-          onClick={onCopyAbsence}
-          className="w-full min-h-[48px] px-4 rounded-xl bg-gradient-to-l from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-sm inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform cursor-pointer"
-        >
-          <Copy className="w-4 h-4 shrink-0" />
-          <span>نسخ رسالة غياب الاستماع لليوم (مع الإنذارات 🔴)</span>
-        </button>
+      {/* Compact Primary Toolbar Card */}
+      <div className="bg-white dark:bg-[#131f1b] rounded-2xl p-3 sm:p-3.5 border border-slate-200/80 dark:border-emerald-900/50 shadow-sm space-y-2.5">
+        {/* Primary Actions: 2 compact buttons side-by-side */}
+        <div className="grid grid-cols-2 gap-2">
+          <button
+            type="button"
+            onClick={onCopyAbsence}
+            className="min-h-[40px] px-3 rounded-xl bg-gradient-to-l from-red-600 to-rose-600 hover:from-red-700 hover:to-rose-700 text-white font-extrabold text-xs sm:text-[13px] inline-flex items-center justify-center gap-1.5 shadow-sm active:scale-[0.98] transition-transform cursor-pointer whitespace-nowrap"
+          >
+            <Copy className="w-3.5 h-3.5 shrink-0" />
+            <span>نسخ رسالة الغياب</span>
+          </button>
 
-        {listeningMembers.length > 0 && (
-          <div className="text-center text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
-            المُسجَّل اليوم: {counts.recorded} من {listeningMembers.length} · المتبقي: {counts.unmarked}
+          <div className="relative">
+            <button
+              type="button"
+              onClick={() => setRecordMenuOpen((v) => !v)}
+              aria-expanded={recordMenuOpen}
+              className={`w-full min-h-[40px] px-3 rounded-xl font-bold text-xs sm:text-[13px] inline-flex items-center justify-center gap-1.5 border transition-colors cursor-pointer whitespace-nowrap ${
+                batchOpen || recordMenuOpen
+                  ? 'bg-emerald-700 text-white border-emerald-700'
+                  : 'bg-amber-600 hover:bg-amber-700 text-white border-amber-600 shadow-sm'
+              }`}
+            >
+              <Zap className="w-3.5 h-3.5 shrink-0" />
+              <span>تسجيل الغياب</span>
+              <ChevronDown className={`w-3.5 h-3.5 shrink-0 transition-transform ${recordMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {recordMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setRecordMenuOpen(false)} />
+                <div className="absolute left-0 top-full mt-1.5 z-40 w-48 rounded-xl bg-white dark:bg-[#131f1b] border border-slate-200 dark:border-emerald-800 shadow-lg p-1.5 space-y-1 animate-fade-in">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecordMenuOpen(false);
+                      onOpenOcr();
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-amber-50 dark:hover:bg-amber-950/40 text-amber-800 dark:text-amber-300 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <Camera className="w-4 h-4 shrink-0" />
+                    <span>من صور الواتساب</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setRecordMenuOpen(false);
+                      setBatchOpen((v) => !v);
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <FileText className="w-4 h-4 shrink-0" />
+                    <span>{batchOpen ? 'إغلاق كتابة الأسماء' : 'كتابة / لصق أسماء'}</span>
+                  </button>
+                </div>
+              </>
+            )}
           </div>
-        )}
-
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <button
-            type="button"
-            onClick={onOpenOcr}
-            className="min-h-[48px] px-4 rounded-xl bg-amber-600 hover:bg-amber-700 text-white font-bold text-sm inline-flex items-center justify-center gap-2 shadow-sm active:scale-[0.98] transition-transform cursor-pointer"
-          >
-            <Camera className="w-4 h-4 shrink-0" />
-            <span>قراءة من صور الواتساب</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => setBatchOpen((v) => !v)}
-            className={`min-h-[48px] px-4 rounded-xl font-bold text-sm inline-flex items-center justify-center gap-2 border transition-colors cursor-pointer ${
-              batchOpen
-                ? 'bg-emerald-700 text-white border-emerald-700'
-                : 'bg-emerald-50 dark:bg-emerald-950/60 text-emerald-900 dark:text-emerald-200 border-emerald-200 dark:border-emerald-800'
-            }`}
-          >
-            <FileText className="w-4 h-4 shrink-0" />
-            <span>كتابة / لصق أسماء دفعة واحدة</span>
-            <ChevronDown className={`w-4 h-4 transition-transform ${batchOpen ? 'rotate-180' : ''}`} />
-          </button>
         </div>
 
         {batchOpen && (
-          <div className="p-3.5 rounded-2xl bg-slate-50 dark:bg-[#0f1916] border border-slate-200 dark:border-emerald-900/60 space-y-2.5 animate-fade-in">
+          <div className="p-3 rounded-xl bg-slate-50 dark:bg-[#0f1916] border border-slate-200 dark:border-emerald-900/60 space-y-2 animate-fade-in">
             <div className="flex items-center justify-between gap-2">
               <strong className="text-xs sm:text-sm font-extrabold text-emerald-900 dark:text-emerald-300">
                 تسجيل مجموعة أسماء دفعة واحدة
@@ -200,7 +223,7 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
               <button
                 type="button"
                 onClick={() => setBatchOpen(false)}
-                className="min-h-[36px] px-3 rounded-lg border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
+                className="min-h-[34px] px-2.5 rounded-lg border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
               >
                 إغلاق
               </button>
@@ -210,14 +233,14 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
             </p>
             <textarea
               dir="rtl"
-              rows={4}
+              rows={3}
               value={batchText}
               onChange={(e) => {
                 setBatchText(e.target.value);
                 if (!e.target.value.trim()) setExcludedIds(new Set());
               }}
               placeholder={'مثال:\nسلسبيل محمد\nمريم كرم، أسماء أبو حسين'}
-              className="w-full p-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#131f1b] text-sm"
+              className="w-full p-2.5 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#131f1b] text-sm"
             />
 
             {batchPreview && (
@@ -286,7 +309,7 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
               </div>
             )}
 
-            <label className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 cursor-pointer min-h-[36px]">
+            <label className="flex items-center gap-2 text-xs font-bold text-emerald-900 dark:text-emerald-300 cursor-pointer min-h-[34px]">
               <input
                 type="checkbox"
                 checked={batchAutoRest}
@@ -296,68 +319,64 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
               <span>تسجيل باقي غير المسجلين بالعكس تلقائياً</span>
             </label>
 
-            <div className="space-y-2">
+            <div className="flex flex-wrap gap-2">
               <button
                 type="button"
                 onClick={() => handleApplyBatch('present')}
-                className="w-full min-h-[46px] rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-sm cursor-pointer"
+                className="flex-1 min-w-[160px] min-h-[40px] px-3 rounded-xl bg-emerald-700 hover:bg-emerald-800 text-white font-bold text-xs cursor-pointer"
               >
-                ✅ تسجيل المحددين حاضر مرة واحدة
+                ✅ تسجيل المحددين حاضر
               </button>
-              <div className="grid grid-cols-2 gap-2">
-                <button
-                  type="button"
-                  onClick={() => handleApplyBatch('absent')}
-                  className="min-h-[42px] rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer"
-                >
-                  ❌ غياب
-                </button>
-                <button
-                  type="button"
-                  onClick={() => {
-                    setBatchText('');
-                    setExcludedIds(new Set());
-                  }}
-                  className="min-h-[42px] rounded-xl border border-slate-200 dark:border-emerald-800 bg-white dark:bg-[#131f1b] font-bold text-xs cursor-pointer"
-                >
-                  مسح
-                </button>
-              </div>
+              <button
+                type="button"
+                onClick={() => handleApplyBatch('absent')}
+                className="min-h-[40px] px-3.5 rounded-xl bg-red-600 hover:bg-red-700 text-white font-bold text-xs cursor-pointer"
+              >
+                ❌ غياب
+              </button>
+              <button
+                type="button"
+                onClick={() => {
+                  setBatchText('');
+                  setExcludedIds(new Set());
+                }}
+                className="min-h-[40px] px-3.5 rounded-xl border border-slate-200 dark:border-emerald-800 bg-white dark:bg-[#131f1b] font-bold text-xs cursor-pointer"
+              >
+                مسح
+              </button>
             </div>
           </div>
         )}
 
-        <hr className="border-slate-100 dark:border-emerald-900/40" />
-
         {/* Search & Filter */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-2.5">
-          <div className="relative">
+        <div className="flex flex-col sm:flex-row gap-2">
+          <div className="relative flex-1">
             <Search className="w-4 h-4 text-slate-400 absolute right-3 top-1/2 -translate-y-1/2 pointer-events-none" />
             <input
               type="text"
               value={searchQ}
               onChange={(e) => setSearchQ(e.target.value)}
               placeholder="ابحث عن اسم في الاستماع..."
-              className="w-full min-h-[44px] pr-9 pl-9 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm"
+              className="w-full min-h-[40px] pr-9 pl-9 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50/70 dark:bg-[#0f1916] text-xs sm:text-sm"
             />
             {searchQ && (
               <button
                 type="button"
                 onClick={() => setSearchQ('')}
                 aria-label="مسح البحث"
-                className="absolute left-1 top-1/2 -translate-y-1/2 min-h-[38px] min-w-[38px] flex items-center justify-center text-slate-500 cursor-pointer"
+                className="absolute left-1 top-1/2 -translate-y-1/2 min-h-[36px] min-w-[36px] flex items-center justify-center text-slate-500 cursor-pointer"
               >
                 <X className="w-4 h-4" />
               </button>
             )}
           </div>
 
-          <div className="flex items-center gap-2">
+          <div className="flex items-center gap-1.5 sm:w-52 shrink-0">
             <select
               value={filter}
               onChange={(e) => setFilter(e.target.value as ListeningFilter)}
               aria-label="تصفية قائمة الاستماع"
-              className="flex-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-white dark:bg-[#0f1916] text-sm font-bold tabular-nums cursor-pointer"
+              className="flex-1 min-h-[40px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 bg-slate-50/70 dark:bg-[#0f1916] text-xs sm:text-sm font-bold tabular-nums cursor-pointer"
             >
               <option value="all">الكل ({listeningMembers.length})</option>
               <option value="unmarked">⏳ لم يُسجل ({counts.unmarked})</option>
@@ -369,7 +388,7 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
               <button
                 type="button"
                 onClick={() => setFilter('all')}
-                className="min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
+                className="min-h-[40px] px-2.5 rounded-xl border border-slate-200 dark:border-emerald-800 text-xs font-bold cursor-pointer"
               >
                 الكل
               </button>
@@ -377,41 +396,76 @@ export const ListeningTab: React.FC<ListeningTabProps> = ({
           </div>
         </div>
 
-        {/* Quick Bulk Controls */}
-        <div className="grid grid-cols-2 sm:grid-cols-3 gap-2">
-          <button
-            type="button"
-            onClick={onMarkAllPresent}
-            className="min-h-[44px] px-3 rounded-xl bg-emerald-50 dark:bg-emerald-950/60 text-emerald-800 dark:text-emerald-200 border border-emerald-200 dark:border-emerald-800 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <CheckCheck className="w-4 h-4" />
-            <span>تحضير الكل</span>
-          </button>
-          <button
-            type="button"
-            onClick={onMarkRemainingAbsent}
-            className="min-h-[44px] px-3 rounded-xl bg-red-50 dark:bg-red-950/40 text-red-700 dark:text-red-300 border border-red-200 dark:border-red-900/60 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <UserX className="w-4 h-4" />
-            <span>الباقي غياب</span>
-          </button>
-          <button
-            type="button"
-            onClick={() => {
-              if (!Object.keys(dayListening).length) return showToast('لا يوجد تسجيل في الاستماع لهذا اليوم');
-              onConfirm({
-                title: 'مسح تسجيل الاستماع لليوم',
-                message: 'هل تريد مسح جميع تسجيلات الاستماع لهذا اليوم؟',
-                confirmLabel: 'نعم، مسح',
-                danger: true,
-                onConfirm: onClearDay,
-              });
-            }}
-            className="col-span-2 sm:col-span-1 min-h-[44px] px-3 rounded-xl border border-slate-200 dark:border-emerald-900/60 text-slate-700 dark:text-slate-300 font-bold text-xs inline-flex items-center justify-center gap-1.5 cursor-pointer"
-          >
-            <Trash2 className="w-4 h-4" />
-            <span>مسح اليوم</span>
-          </button>
+        {/* Status Summary + Single Bulk Actions Menu Button */}
+        <div className="flex items-center justify-between gap-2 pt-0.5">
+          {listeningMembers.length > 0 ? (
+            <div className="text-xs font-bold text-slate-500 dark:text-slate-400 tabular-nums">
+              المُسجَّل: {counts.recorded}/{listeningMembers.length} · المتبقي: {counts.unmarked}
+            </div>
+          ) : (
+            <span />
+          )}
+
+          <div className="relative shrink-0">
+            <button
+              type="button"
+              onClick={() => setBulkMenuOpen((v) => !v)}
+              aria-expanded={bulkMenuOpen}
+              className="min-h-[38px] px-3 rounded-xl border border-slate-200 dark:border-emerald-800 bg-slate-50/90 dark:bg-[#0f1916] hover:bg-slate-100 dark:hover:bg-emerald-950/50 text-slate-700 dark:text-slate-200 font-bold text-xs inline-flex items-center gap-1.5 cursor-pointer whitespace-nowrap"
+            >
+              <span>إجراءات سريعة</span>
+              <ChevronDown className={`w-3.5 h-3.5 transition-transform ${bulkMenuOpen ? 'rotate-180' : ''}`} />
+            </button>
+
+            {bulkMenuOpen && (
+              <>
+                <div className="fixed inset-0 z-30" onClick={() => setBulkMenuOpen(false)} />
+                <div className="absolute left-0 top-full mt-1.5 z-40 w-44 rounded-xl bg-white dark:bg-[#131f1b] border border-slate-200 dark:border-emerald-800 shadow-lg p-1.5 space-y-1 animate-fade-in">
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      onMarkAllPresent();
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-emerald-50 dark:hover:bg-emerald-950/50 text-emerald-800 dark:text-emerald-200 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <CheckCheck className="w-4 h-4 shrink-0" />
+                    <span>تحضير الكل</span>
+                  </button>
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      onMarkRemainingAbsent();
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-red-50 dark:hover:bg-red-950/40 text-red-700 dark:text-red-300 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <UserX className="w-4 h-4 shrink-0" />
+                    <span>الباقي غياب</span>
+                  </button>
+                  <div className="border-t border-slate-100 dark:border-emerald-900/50 my-0.5" />
+                  <button
+                    type="button"
+                    onClick={() => {
+                      setBulkMenuOpen(false);
+                      if (!Object.keys(dayListening).length) return showToast('لا يوجد تسجيل في الاستماع لهذا اليوم');
+                      onConfirm({
+                        title: 'مسح تسجيل الاستماع لليوم',
+                        message: 'هل تريد مسح جميع تسجيلات الاستماع لهذا اليوم؟',
+                        confirmLabel: 'نعم، مسح',
+                        danger: true,
+                        onConfirm: onClearDay,
+                      });
+                    }}
+                    className="w-full min-h-[40px] px-3 rounded-lg hover:bg-slate-100 dark:hover:bg-emerald-950/40 text-slate-700 dark:text-slate-300 font-bold text-xs flex items-center gap-2 text-right cursor-pointer"
+                  >
+                    <Trash2 className="w-4 h-4 shrink-0" />
+                    <span>مسح اليوم</span>
+                  </button>
+                </div>
+              </>
+            )}
+          </div>
         </div>
       </div>
 
